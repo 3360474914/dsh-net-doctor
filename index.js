@@ -37,8 +37,16 @@ export function apply(ctx, config) {
     },
     async execute(args) {
       const timeoutMs = args.timeoutMs ?? defaultTimeout;
-      const result = await runDoctor(args.target, { proxy: args.proxy, timeoutMs });
-      return formatReport(result, { verbose: args.verbose === true });
+      try {
+        const result = await runDoctor(args.target, { proxy: args.proxy, timeoutMs });
+        return formatReport(result, { verbose: args.verbose === true });
+      } catch (e) {
+        return [
+          `❌ ${String(args.target ?? '').trim() || '（空目标）'}`,
+          `结论：无法诊断：${e?.message || e}`,
+          '建议：写成 example.com 或 https://example.com 再试一次；只填域名即可，不用加空格。',
+        ].join('\n');
+      }
     },
   }));
 }
