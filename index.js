@@ -1,0 +1,44 @@
+import { defineTool } from '@deepseek-ai/dsh-tools';
+import z from '@deepseek-ai/schemastery';
+import { runDoctor, formatReport } from './lib/probe.js';
+
+export const name = 'net-doctor';
+export const inject = ['tools'];
+
+export const Config = z.object({
+  defaultTimeoutMs: z.number().default(6000),
+});
+
+export function apply(ctx, config) {
+  const defaultTimeout = config?.defaultTimeoutMs ?? 6000;
+
+  ctx.tools.register(defineTool({
+    name: 'net_doctor',
+    description:
+      'Find out which layer breaks when a site will not open: DNS, port, TLS handshake, HTTP, or the proxy in between. Returns a three-line verdict plus one concrete suggestion, and with verbose a per-layer table. Only opens outbound connections to the target you name: it reads no local files, writes nothing, needs no credentials, and sends nothing anywhere else. 中文触发词：打不开、连不上、为什么访问不了、网络诊断、DNS 解析失败、证书问题、代理是不是坏了。',
+    parameters: {
+      target: {
+        type: 'string',
+        required: true,
+        description: 'Host or URL, for example example.com, https://api.github.com/zen, or 1.1.1.1:443.',
+      },
+      proxy: {
+        type: 'string',
+        description: 'Optional HTTP proxy such as http://127.0.0.1:7890. When set, the same target is probed directly and through the proxy so a proxy fault is separated from a site fault. Only the proxy address you write is used; none is discovered or assumed.',
+      },
+      verbose: {
+        type: 'boolean',
+        description: 'Return the full per-layer table instead of the three-line verdict.',
+      },
+      timeoutMs: {
+        type: 'number',
+        description: 'Per-layer timeout in milliseconds. Defaults to the plugin config, clamped to 1000-20000.',
+      },
+    },
+    async execute(args) {
+      const timeoutMs = args.timeoutMs ?? defaultTimeout;
+      const result = await runDoctor(args.target, { proxy: args.proxy, timeoutMs });
+      return formatReport(result, { verbose: args.verbose === true });
+    },
+  }));
+}

@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "网络诊断",
+    "description": "站点打不开时判断断在哪一层：DNS、TCP、TLS、HTTP，还是中间的代理。",
+    "detail": "docs/DETAIL.md"
+  }
+}
