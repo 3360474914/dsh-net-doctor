@@ -72,7 +72,7 @@ section('4 模拟加载与工具注册');
 const mod = await import(pathToFileURL(path.join(ROOT, 'index.js')).href);
 ok(typeof mod.apply === 'function', 'index.js 未导出 apply()');
 ok(Array.isArray(mod.inject) && mod.inject.includes('tools'), 'inject 未声明 tools');
-ok(!!mod.Config, '未导出 Config');
+if (mod.Config !== undefined) warns.push('导出了 Config：请确认已在真实 Loader 下激活通过（本项目曾因 Config 校验失败而无法激活）');
 ok(mod.name === 'net-doctor', 'name 导出不是 net-doctor');
 
 let captured = null;
@@ -96,7 +96,8 @@ const cases = [
 
 for (const c of cases) {
   try {
-    const out = await captured.execute(c.args);
+    const raw = await captured.execute(c.args);
+    const out = typeof raw === 'string' ? raw : (raw && typeof raw.report === 'string' ? raw.report : JSON.stringify(raw));
     const lines = String(out).split('\n');
     console.log(`\n[${c.name}] 行数=${lines.length}\n${lines.slice(0, 5).join('\n')}`);
     if (c.expectThrow) fails.push(`${c.name}: 期望报错但正常返回`);

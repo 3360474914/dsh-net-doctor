@@ -1,16 +1,11 @@
 import { defineTool } from '@deepseek-ai/dsh-tools';
-import z from '@deepseek-ai/schemastery';
 import { runDoctor, formatReport } from './lib/probe.js';
 
 export const name = 'net-doctor';
 export const inject = ['tools'];
 
-export const Config = z.object({
-  defaultTimeoutMs: z.number().default(6000),
-});
-
 export function apply(ctx, config) {
-  const defaultTimeout = config?.defaultTimeoutMs ?? 6000;
+  const defaultTimeout = Number(config?.defaultTimeoutMs) || 6000;
 
   ctx.tools.register(defineTool({
     name: 'net_doctor',
@@ -32,20 +27,33 @@ export function apply(ctx, config) {
       },
       timeoutMs: {
         type: 'number',
-        description: 'Per-layer timeout in milliseconds. Defaults to the plugin config, clamped to 1000-20000.',
+        description: 'Per-layer timeout in milliseconds. Defaults to 6000, clamped to 1000-20000.',
       },
+    },
+    output: {
+      schema: {
+        type: 'object',
+        additionalProperties: false,
+        properties: {
+          report: { type: 'string' },
+        },
+      },
+      render: (_args, value) => [{ type: 'text', text: value.report }],
     },
     async execute(args) {
       const timeoutMs = args.timeoutMs ?? defaultTimeout;
       try {
         const result = await runDoctor(args.target, { proxy: args.proxy, timeoutMs });
-        return formatReport(result, { verbose: args.verbose === true });
+        return { report: formatReport(result, { verbose: args.verbose === true }) };
       } catch (e) {
-        return [
-          `❌ ${String(args.target ?? '').trim() || '（空目标）'}`,
-          `结论：无法诊断：${e?.message || e}`,
-          '建议：写成 example.com 或 https://example.com 再试一次；只填域名即可，不用加空格。',
-        ].join('\n');
+        const who = String(args.target ?? '').trim() || '（空目标）';
+        return {
+          report: [
+            `❌ ${who}`,
+            `结论：无法诊断：${e?.message || e}`,
+            '建议：写成 example.com 或 https://example.com 再试一次；只填域名即可，不用加空格。',
+          ].join('\n'),
+        };
       }
     },
   }));
