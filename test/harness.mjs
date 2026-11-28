@@ -73,12 +73,22 @@ const mod = await import(pathToFileURL(path.join(ROOT, 'index.js')).href);
 ok(typeof mod.apply === 'function', 'index.js 未导出 apply()');
 ok(Array.isArray(mod.inject) && mod.inject.includes('tools'), 'inject 未声明 tools');
 if (mod.Config !== undefined) warns.push('导出了 Config：请确认已在真实 Loader 下激活通过（本项目曾因 Config 校验失败而无法激活）');
-ok(mod.name === 'net-doctor', 'name 导出不是 net-doctor');
+ok(typeof mod.name === 'string' && mod.name.startsWith('net-doctor'), 'name 导出缺失或不是 net-doctor*');
 
 let captured = null;
-const ctx = { tools: { register: (def) => { captured = def; return () => {}; } } };
+let capturedCmd = null;
+const ctx = {
+  tools: { register: (def) => { captured = def; return () => {}; } },
+  commands: { register: (def) => { capturedCmd = def; return () => {}; } },
+};
 mod.apply(ctx, { defaultTimeoutMs: 6000 });
 ok(!!captured, 'apply 未注册任何工具');
+if (capturedCmd) {
+  ok(capturedCmd.name === 'netd', '命令名不是 netd');
+  ok(typeof capturedCmd.handler === 'function', '命令缺 handler');
+} else {
+  warns.push('未注册任何人用命令（AI 版本属预期，简洁版/界面版属异常）');
+}
 ok(captured?.name === 'net_doctor', '注册的工具名不是 net_doctor');
 ok(captured?.parameters?.target?.required === true, 'target 未标记 required');
 ok(typeof captured?.execute === 'function', '工具缺 execute');
@@ -116,6 +126,18 @@ for (const c of cases) {
     if (c.expectThrow) console.log(`\n[${c.name}] 按预期报错: ${e.message}`);
     else fails.push(`${c.name}: 抛出异常 ${e.message}`);
   }
+}
+
+// ---------- 5.3 命令路径验收 ----------
+section('5.3 /netd 命令');
+if (!capturedCmd) { console.log('（本变体无命令入口，跳过）'); } else {
+  const r1 = await capturedCmd.handler({ rawInput: '' });
+  ok(r1?.kind === 'error' && /用法/.test(r1.text || ''), '/netd 空参数未给出用法提示');
+  const r2 = await capturedCmd.handler({ rawInput: 'example.com' });
+  ok(r2?.kind === 'success' && /结论[：:]/.test(r2.text || ''), '/netd example.com 未返回结论');
+  console.log('\n[/netd example.com]\n' + String(r2.text).split('\n').slice(0, 3).join('\n'));
+  const r3 = await capturedCmd.handler({ rawInput: 'example.com --proxy http://127.0.0.1:9' });
+  ok(r3?.kind === 'success' && /代理/.test(r3.text || ''), '/netd --proxy 未体现代理对比');
 }
 
 // ---------- 6. 结论 ----------
