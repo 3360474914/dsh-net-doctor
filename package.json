@@ -1,6 +1,6 @@
 {
   "name": "dsh-net-doctor",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "private": false,
   "type": "module",
   "description": "Diagnose why a host or URL is unreachable: DNS, TCP, TLS, HTTP and proxy layers in one call.",
@@ -34,6 +34,6 @@
     "node": ">=20"
   },
   "peerDependencies": {
-    "@deepseek-ai/dsh-tools": ">=0.0.1-rc.1 <1.0.0-0 || >=1.0.0-rc.1 <2.0.0-0"
+    "@deepseek-ai/dsh-tools": ">=0.2.0-rc.1 <1.0.0-0 || >=1.0.0-rc.1 <2.0.0-0"
   }
 }
