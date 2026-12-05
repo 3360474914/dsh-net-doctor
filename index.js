@@ -36,7 +36,7 @@ export function apply(ctx, config) {
       const who = String(args.target ?? '').trim() || '（空目标）';
       return [
         `❌ ${who}`,
-        `结论：无法诊断：${e?e?.message || e}`,
+        `结论：无法诊断：${e?.message || e}`,
         '建议：写成 example.com 或 https://example.com 再试一次；只填域名即可，不用加空格。',
       ].join('\n');
     }
