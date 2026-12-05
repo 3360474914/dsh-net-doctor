@@ -2,7 +2,8 @@ import { defineTool } from '@deepseek-ai/dsh-tools';
 import { runDoctor, formatReport } from './lib/probe.js';
 
 export const name = 'net-doctor';
-export const inject = ['tools', 'commands'];
+// 只把 tools 声明为必需依赖：老版本没有 commands 服务也能激活，命令入口自动降级。
+export const inject = ['tools'];
 
 const USAGE = '用法：/netd <域名或URL> [--proxy http://127.0.0.1:7890] [--verbose] [--timeout 6000]';
 
@@ -35,26 +36,37 @@ export function apply(ctx, config) {
       const who = String(args.target ?? '').trim() || '（空目标）';
       return [
         `❌ ${who}`,
-        `结论：无法诊断：${e?.message || e}`,
+        `结论：无法诊断：${e?e?.message || e}`,
         '建议：写成 example.com 或 https://example.com 再试一次；只填域名即可，不用加空格。',
       ].join('\n');
     }
   };
 
-  // 给人用：/netd x.com
-  ctx.commands.register({
-    definitionId: 'dsh-net-doctor',
-    name: 'netd',
-    description: 'Diagnose why a site will not open (DNS / port / TLS / HTTP / proxy)',
-    input: { hint: '<host or url> [--proxy <url>] [--verbose]', attachments: false },
-    handler: async (invocation) => {
-      const args = parseCommandInput(invocation.rawInput);
-      if (!args.target) return { kind: 'error', text: USAGE };
-      return { kind: 'success', text: await diagnose(args) };
-    },
-  });
+  // 命令入口：可选依赖。DSH 版本没有 commands 服务时，这里不会执行，工具仍然可用。
+  const withCommands = (scope) => {
+    try {
+      scope.commands.register({
+        definitionId: 'dsh-net-doctor',
+        name: 'netd',
+        description: 'Diagnose why a site will not open (DNS / port / TLS / HTTP / proxy)',
+        input: { hint: '<host or url> [--proxy <url>] [--verbose] [--no-detect]', attachments: false },
+        handler: async (invocation) => {
+          const args = parseCommandInput(invocation.rawInput);
+          if (!args.target) return { kind: 'error', text: USAGE };
+          return { kind: 'success', text: await diagnose(args) };
+        },
+      });
+    } catch (e) {
+      ctx.logger?.warn?.(`net-doctor: /netd 注册失败（${e?.message || e}），工具入口不受影响`);
+    }
+  };
+  try {
+    if (typeof ctx.inject === 'function') ctx.inject(['commands'], withCommands);
+    else if (ctx.commands) withCommands(ctx);
+  } catch (e) {
+    ctx.logger?.warn?.(`net-doctor: 命令通道不可用（${e?.message || e}），仅提供工具`);
+  }
 
-  // 给模型用：net_doctor
   ctx.tools.register(defineTool({
     name: 'net_doctor',
     description:
